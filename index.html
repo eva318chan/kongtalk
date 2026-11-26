@@ -1578,9 +1578,20 @@ function makePoster(){
   function wrap(t,maxW,fs,maxL){x.font="700 "+fs+"px "+FONT;var ch=String(t).split(""),ls=[],ln="";for(var i=0;i<ch.length;i++){var s=ln+ch[i];if(x.measureText(s).width>maxW&&ln){if(ls.length>=maxL-1){while(ln.length>0&&x.measureText(ln+"…").width>maxW)ln=ln.slice(0,-1);ln=ln+"…";break;}ls.push(ln);ln=ch[i];}else{ln=s;}}ls.push(ln);return ls;}
   function drawCover(img){var s=Math.max(W/img.width,600/img.height),w=W/s,h=600/s,sx=(img.width-w)/2,sy=(img.height-h)/2;x.drawImage(img,sx,sy,w,h,0,0,W,600);}
   var thumbImg=new Image();thumbImg.crossOrigin="anonymous";var settled=false;
+  /* 2026-11-27：攞唔到「嗰一刻」嗰格就用條片本身封面頂上；遲到嘅圖會補返上去，唔再出黑色 */
+  var fbImg=null,lastQr=null,usedImg=null,rendered=false;
+  function imgOk(im){return !!(im&&im.complete&&im.naturalWidth>0);}
+  function pickImg(){return imgOk(thumbImg)?thumbImg:(imgOk(fbImg)?fbImg:null);}
+  function upgrade(){
+    if(!rendered)return;
+    var ps=document.getElementById("postersheet");if(!ps||!ps.classList.contains("show"))return;
+    var im=pickImg();if(!im||im===usedImg)return;
+    try{render(lastQr);}catch(e){}
+  }
   function render(qrEl){
     x.fillStyle="#ffffff";x.fillRect(0,0,W,H);
-    if(thumbImg&&thumbImg.width>0){try{drawCover(thumbImg);}catch(e){x.fillStyle="#1c1c1e";x.fillRect(0,0,W,600);}}
+    var cim=pickImg();usedImg=cim;lastQr=qrEl;rendered=true;
+    if(cim){try{drawCover(cim);}catch(e){x.fillStyle="#1c1c1e";x.fillRect(0,0,W,600);}}
     else{x.fillStyle="#1c1c1e";x.fillRect(0,0,W,600);}
     x.fillStyle="#111111";x.textBaseline="alphabetic";
     var ls=wrap(title,804,46,3),ty=690,i;
@@ -1629,12 +1640,15 @@ function makePoster(){
       if(tmp.parentNode)tmp.parentNode.removeChild(tmp);
     }
   }
-  thumbImg.onload=go;
+  thumbImg.onload=function(){go();upgrade();};
   thumbImg.onerror=function(){ /* ?time= 超出片長會 400：跌回預設縮圖再試 */
     if(thumbTimed){thumbTimed=false;thumb=_shareThumb||"https://picsum.photos/seed/kongtalk/800/450";thumbImg.src=thumb;return;}
     go();
   };
-  thumbImg.src=thumb;setTimeout(go,7000);
+  if(thumbTimed){fbImg=new Image();fbImg.crossOrigin="anonymous";fbImg.onload=upgrade;fbImg.src=_shareThumb||"https://picsum.photos/seed/kongtalk/800/450";}
+  thumbImg.src=thumb;
+  setTimeout(function(){if(imgOk(fbImg))go();},3500); /* 嗰一刻嗰格慢：先用封面出海報，到咗再換 */
+  setTimeout(go,7000);
 }
 function closeWx(){_shareOpen=false;document.getElementById("mask").classList.remove("show");document.getElementById("wxsheet").classList.remove("show");}
 /* 微信內開啟提示 */
